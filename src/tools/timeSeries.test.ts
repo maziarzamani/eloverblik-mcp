@@ -191,6 +191,91 @@ describe("get_time_series tool", () => {
     expect(parsed.success).toBe(false);
   });
 
+  test("flattens multi-period responses (one Period per day) into a single points array", async () => {
+    // Eloverblik splits multi-day hourly responses into one Period per day.
+    // The flattener must concatenate points across all Periods.
+    const multiDay = {
+      result: [
+        {
+          success: true,
+          MyEnergyData_MarketDocument: {
+            TimeSeries: [
+              {
+                marketEvaluationPoint: {
+                  mRID: { name: "571313100000000001" },
+                },
+                "measurement_Unit.name": "KWH",
+                Period: [
+                  {
+                    resolution: "PT1H",
+                    timeInterval: {
+                      start: "2026-04-17T22:00:00Z",
+                      end: "2026-04-18T22:00:00Z",
+                    },
+                    Point: Array.from({ length: 24 }, (_, i) => ({
+                      position: String(i + 1),
+                      "out_Quantity.quantity": (0.1 + i * 0.01).toFixed(3),
+                      "out_Quantity.quality": "A04",
+                    })),
+                  },
+                  {
+                    resolution: "PT1H",
+                    timeInterval: {
+                      start: "2026-04-18T22:00:00Z",
+                      end: "2026-04-19T22:00:00Z",
+                    },
+                    Point: Array.from({ length: 24 }, (_, i) => ({
+                      position: String(i + 1),
+                      "out_Quantity.quantity": (0.5 + i * 0.01).toFixed(3),
+                      "out_Quantity.quality": "A04",
+                    })),
+                  },
+                  {
+                    resolution: "PT1H",
+                    timeInterval: {
+                      start: "2026-04-19T22:00:00Z",
+                      end: "2026-04-20T22:00:00Z",
+                    },
+                    Point: Array.from({ length: 24 }, (_, i) => ({
+                      position: String(i + 1),
+                      "out_Quantity.quantity": (0.9 + i * 0.01).toFixed(3),
+                      "out_Quantity.quality": "A04",
+                    })),
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const { client } = clientWith(() => Response.json(multiDay));
+    type Flat = {
+      meteringPointId: string;
+      unit: string;
+      resolution: string;
+      periodStart: string;
+      periodEnd: string;
+      points: Array<{ start: string; end: string; quantity: number; quality: string }>;
+    };
+    const result = (await getTimeSeries.handler(client, {
+      meteringPointIds: ["571313100000000001"],
+      from: "2026-04-18",
+      to: "2026-04-21",
+      aggregation: "Hour",
+    })) as Flat[];
+
+    expect(result[0]!.points).toHaveLength(72);
+    expect(result[0]!.periodStart).toBe("2026-04-17T22:00:00Z");
+    expect(result[0]!.periodEnd).toBe("2026-04-20T22:00:00Z");
+    expect(result[0]!.points[0]!.start).toBe("2026-04-17T22:00:00.000Z");
+    expect(result[0]!.points[0]!.end).toBe("2026-04-17T23:00:00.000Z");
+    expect(result[0]!.points[23]!.start).toBe("2026-04-18T21:00:00.000Z");
+    expect(result[0]!.points[24]!.start).toBe("2026-04-18T22:00:00.000Z");
+    expect(result[0]!.points[71]!.start).toBe("2026-04-20T21:00:00.000Z");
+    expect(result[0]!.points[71]!.end).toBe("2026-04-20T22:00:00.000Z");
+  });
+
   test("flattens daily resolution (P1D)", async () => {
     const { client } = clientWith(() =>
       Response.json({

@@ -83,48 +83,46 @@ function flattenSeries(rawItem: unknown) {
   }
 
   const series = item.MyEnergyData_MarketDocument?.TimeSeries?.[0];
-  const period = series?.Period?.[0];
-  const periodStart = period?.timeInterval?.start;
-  const periodEnd = period?.timeInterval?.end;
-  const resolution = period?.resolution;
-
   const meteringPointId = extractMeteringPointId(series?.marketEvaluationPoint?.mRID);
+  const unit = series?.["measurement_Unit.name"];
+  const periods = series?.Period ?? [];
 
-  if (!periodStart || !resolution) {
-    return {
-      meteringPointId,
-      unit: series?.["measurement_Unit.name"],
-      resolution,
-      periodStart,
-      periodEnd,
-      points: [],
-    };
+  if (periods.length === 0) {
+    return { meteringPointId, unit, resolution: undefined, periodStart: undefined, periodEnd: undefined, points: [] };
   }
 
-  const startMs = Date.parse(periodStart);
-  const stepMs = isoDurationToMs(resolution, startMs);
+  const resolution = periods[0]?.resolution;
+  const points: Array<{
+    start: string;
+    end: string;
+    quantity: number;
+    quality: string | undefined;
+  }> = [];
 
-  const points = (period?.Point ?? []).map((p) => {
-    const position = Number(p.position ?? 1);
-    const pointStart = stepFromIndex(startMs, resolution, position - 1);
-    const pointEnd = stepFromIndex(startMs, resolution, position);
-    return {
-      start: new Date(pointStart).toISOString(),
-      end: new Date(pointEnd).toISOString(),
-      quantity: Number(p["out_Quantity.quantity"]),
-      quality: p["out_Quantity.quality"],
-    };
-  });
-
-  // Reference stepMs to keep TS from flagging it unused when only stepFromIndex is used.
-  void stepMs;
+  for (const period of periods) {
+    const periodStart = period.timeInterval?.start;
+    const periodResolution = period.resolution;
+    if (!periodStart || !periodResolution) continue;
+    const startMs = Date.parse(periodStart);
+    for (const p of period.Point ?? []) {
+      const position = Number(p.position ?? 1);
+      const pointStart = stepFromIndex(startMs, periodResolution, position - 1);
+      const pointEnd = stepFromIndex(startMs, periodResolution, position);
+      points.push({
+        start: new Date(pointStart).toISOString(),
+        end: new Date(pointEnd).toISOString(),
+        quantity: Number(p["out_Quantity.quantity"]),
+        quality: p["out_Quantity.quality"],
+      });
+    }
+  }
 
   return {
     meteringPointId,
-    unit: series?.["measurement_Unit.name"],
+    unit,
     resolution,
-    periodStart,
-    periodEnd,
+    periodStart: periods[0]?.timeInterval?.start,
+    periodEnd: periods[periods.length - 1]?.timeInterval?.end,
     points,
   };
 }
@@ -141,49 +139,25 @@ const HOUR_MS = 60 * 60 * 1000;
 const QUARTER_MS = 15 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-function isoDurationToMs(resolution: string, anchorMs: number): number {
+function stepFromIndex(anchorMs: number, resolution: string, steps: number): number {
   switch (resolution) {
     case "PT15M":
-      return QUARTER_MS;
+      return anchorMs + QUARTER_MS * steps;
     case "PT1H":
-      return HOUR_MS;
+      return anchorMs + HOUR_MS * steps;
     case "P1D":
-      return DAY_MS;
-    case "P1M":
-      // Variable-length; caller should use stepFromIndex for month boundaries.
-      return monthsToMs(anchorMs, 1);
-    case "P1Y":
-      return yearsToMs(anchorMs, 1);
+      return anchorMs + DAY_MS * steps;
+    case "P1M": {
+      const d = new Date(anchorMs);
+      d.setUTCMonth(d.getUTCMonth() + steps);
+      return d.getTime();
+    }
+    case "P1Y": {
+      const d = new Date(anchorMs);
+      d.setUTCFullYear(d.getUTCFullYear() + steps);
+      return d.getTime();
+    }
     default:
-      return HOUR_MS;
+      return anchorMs + HOUR_MS * steps;
   }
-}
-
-function stepFromIndex(anchorMs: number, resolution: string, steps: number): number {
-  if (resolution === "P1M") {
-    const d = new Date(anchorMs);
-    d.setUTCMonth(d.getUTCMonth() + steps);
-    return d.getTime();
-  }
-  if (resolution === "P1Y") {
-    const d = new Date(anchorMs);
-    d.setUTCFullYear(d.getUTCFullYear() + steps);
-    return d.getTime();
-  }
-  const stepMs = isoDurationToMs(resolution, anchorMs);
-  return anchorMs + stepMs * steps;
-}
-
-function monthsToMs(anchorMs: number, n: number): number {
-  const d = new Date(anchorMs);
-  const before = d.getTime();
-  d.setUTCMonth(d.getUTCMonth() + n);
-  return d.getTime() - before;
-}
-
-function yearsToMs(anchorMs: number, n: number): number {
-  const d = new Date(anchorMs);
-  const before = d.getTime();
-  d.setUTCFullYear(d.getUTCFullYear() + n);
-  return d.getTime() - before;
 }
