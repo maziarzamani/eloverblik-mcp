@@ -1,0 +1,30 @@
+{
+  "name": "eloverblik",
+  "version": "0.1.0",
+  "description": "Read your Danish electricity metering data from ElOverblik (eloverblik.dk) — list meters, fetch consumption time series, charges/tariffs, meter readings, and metering-point details.",
+  "author": {
+    "name": "Maziar Zamani",
+    "url": "https://github.com/maziarzamani"
+  },
+  "homepage": "https://github.com/maziarzamani/eloverblik-mcp",
+  "repository": "https://github.com/maziarzamani/eloverblik-mcp",
+  "license": "MIT",
+  "keywords": [
+    "eloverblik",
+    "energinet",
+    "electricity",
+    "energy",
+    "denmark",
+    "danish",
+    "mcp"
+  ],
+  "userConfig": {
+    "refresh_token": {
+      "type": "string",
+      "title": "ElOverblik refresh token",
+      "description": "Your ElOverblik refresh token (a long JWT string). Generate one at eloverblik.dk → Profil → Datadeling → Opret token. Valid for ~1 year.",
+      "sensitive": true,
+      "required": true
+    }
+  }
+}

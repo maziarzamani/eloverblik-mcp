@@ -1,0 +1,25 @@
+{
+  "name": "eloverblik-mcp",
+  "version": "0.1.0",
+  "description": "Claude Code plugin: read Danish electricity metering data from ElOverblik (eloverblik.dk).",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "build": "bun build src/index.ts --target=node --format=esm --minify --outfile=server.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.1.13",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

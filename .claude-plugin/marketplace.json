@@ -1,0 +1,20 @@
+{
+  "name": "maziarzamani-plugins",
+  "owner": {
+    "name": "Maziar Zamani",
+    "url": "https://github.com/maziarzamani"
+  },
+  "metadata": {
+    "version": "0.1.0",
+    "description": "Plugins by Maziar Zamani."
+  },
+  "plugins": [
+    {
+      "name": "eloverblik",
+      "source": "./",
+      "description": "Read your Danish electricity metering data from ElOverblik (eloverblik.dk).",
+      "category": "energy",
+      "tags": ["denmark", "energy", "electricity", "eloverblik"]
+    }
+  ]
+}
